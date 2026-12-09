@@ -39,6 +39,32 @@ function wordCount(text: string): number {
   return text.split(/\s+/).filter((w) => w.length > 0).length;
 }
 
+// The listing's required shape, checked before anything is written:
+// a price, bed and bath header on the first line, exactly three numbered
+// key features, and a single disclosure that sits after the signature line
+// (a buyer only reaches it after signing).
+function checkShape(text: string): void {
+  const lines = text.split("\n");
+  if (!/^\$\d[\d,]*, \d+ Beds?, \d+ Baths? — /.test(lines[0])) {
+    throw new Error("first line is not a price, bed and bath header");
+  }
+  const features = lines.filter((l) => /^[123]\. /.test(l));
+  if (features.length !== 3) {
+    throw new Error(`expected exactly 3 key features, found ${features.length}`);
+  }
+  const disclosureAt = lines.findIndex((l) => l.startsWith("Disclosure ("));
+  const signatureAt = lines.findIndex((l) => l.startsWith("— "));
+  if (disclosureAt < 0) {
+    throw new Error("no disclosure line found");
+  }
+  if (lines.filter((l) => l.startsWith("Disclosure (")).length !== 1) {
+    throw new Error("expected exactly one disclosure");
+  }
+  if (disclosureAt < signatureAt) {
+    throw new Error("disclosure must come after the signature");
+  }
+}
+
 function main(): void {
   // World-readable outputs: the grader reads them as another user.
   process.umask(0o022);
@@ -50,6 +76,7 @@ function main(): void {
   if (LISTING.length < 1 || LISTING.length > MAX_CHARS) {
     throw new Error(`listing is ${LISTING.length} chars, expected 1–${MAX_CHARS}`);
   }
+  checkShape(LISTING);
 
   const outDir = process.env.MAKEFUN_OUTPUT_DIR ?? "/output";
   mkdirSync(outDir, { recursive: true, mode: 0o755 });
